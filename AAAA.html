@@ -105,6 +105,7 @@ header p{margin:0;opacity:.85;font-size:15px}
   <div class="backup">
     <button class="ghost" id="exp">備份書庫</button>
     <label>還原備份<input type="file" id="imp" accept=".json,application/json" hidden></label>
+    <button class="ghost" id="setBtn">查詢設定</button>
   </div>
   <p class="hint" style="text-align:center">資料存在這支手機的瀏覽器裡，換手機或清除瀏覽資料前請先備份。</p>
 </main>
@@ -121,6 +122,7 @@ header p{margin:0;opacity:.85;font-size:15px}
   <div class="cambar"><button id="camSnap">拍這一張</button><button id="camPhoto">改用拍照</button><button id="camClose">關閉</button></div>
 </div>
 <input type="file" id="file" accept="image/*" capture="environment">
+<input type="file" id="shot" accept="image/*" capture="environment" hidden>
 
 <div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo">復原</button></div>
@@ -132,7 +134,9 @@ header p{margin:0;opacity:.85;font-size:15px}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
+const safeUrl=u=>/^https:\/\//.test(u||'')||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||'')?u:'';
+const KEY='mylib.gkey';
+const gkey=()=>{try{return localStorage.getItem(KEY)||''}catch{return ''}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const LS='mylib.books.v2';
 let books=[],editing=null,undoBook=null,tTimer,stream=null,scanning=false;
@@ -171,11 +175,22 @@ function toIsbn13(raw){
 }
 
 /* ---------- 線上查書：Google Books → Open Library ---------- */
-async function getJson(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(url,{signal:c.signal});return r.ok?await r.json():null}catch{return null}finally{clearTimeout(t)}}
+async function getJson(url){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch(url,{signal:c.signal});return {status:r.status,data:r.ok?await r.json():null}}
+  catch(e){return {status:e.name==='AbortError'?'逾時':'連線失敗',data:null}}finally{clearTimeout(t)}
+}
 async function lookup(isbn){
-  const out={isbn,title:'',authors:'',publisher:'',cover:''};
-  const g=await getJson('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn);
-  const v=g?.items?.[0]?.volumeInfo;
+  const out={isbn,title:'',authors:'',publisher:'',cover:'',log:[]};
+  const k=gkey(),kq=k?'&key='+encodeURIComponent(k):'';
+  let v=null;
+  for(const q of ['isbn:'+isbn,isbn]){
+    const g=await getJson('https://www.googleapis.com/books/v1/volumes?country=TW&q='+encodeURIComponent(q)+kq);
+    const it=(g.data?.items||[]).find(i=>(i.volumeInfo?.industryIdentifiers||[]).some(x=>x.identifier===isbn))||(q.startsWith('isbn:')?g.data?.items?.[0]:null);
+    out.log.push('Google Books：'+(g.status===200?(it?'找到':'沒有這本'):g.status===429?'今天查詢次數已滿（429）':'錯誤 '+g.status));
+    if(it){v=it.volumeInfo;break}
+    if(g.status!==200)break;
+  }
   if(v){
     out.title=[v.title,v.subtitle].filter(Boolean).join('：');
     out.authors=(v.authors||[]).join('、');out.publisher=v.publisher||'';
@@ -184,7 +199,8 @@ async function lookup(isbn){
   }
   if(!out.title||!out.cover){
     const o=await getJson('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');
-    const d=o?.['ISBN:'+isbn];
+    const d=o.data?.['ISBN:'+isbn];
+    out.log.push('Open Library：'+(o.status===200?(d?'找到':'沒有這本'):'錯誤 '+o.status));
     if(d){
       out.title||=d.title||'';out.authors||=(d.authors||[]).map(a=>a.name).join('、');
       out.publisher||=(d.publishers||[]).map(p=>p.name).join('、');
@@ -194,6 +210,12 @@ async function lookup(isbn){
   if(!out.cover)out.cover=await probeCover('https://covers.openlibrary.org/b/isbn/'+isbn+'-M.jpg?default=false');
   out.cover=safeUrl(out.cover);
   return out;
+}
+/* 自己拍封面：縮小成 240px 寬的 JPEG 存起來 */
+async function shrinkCover(file){
+  const img=await loadImg(file),k=Math.min(1,240/img.naturalWidth);
+  const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7);
 }
 function probeCover(url){return new Promise(ok=>{const i=new Image();const t=setTimeout(()=>ok(''),6000);i.onload=()=>{clearTimeout(t);ok(i.naturalWidth>10?url:'')};i.onerror=()=>{clearTimeout(t);ok('')};i.src=url})}
 
@@ -296,10 +318,12 @@ function openForm(b,fresh,dup){
         <label for="fAuth">作者</label><input id="fAuth" value="${esc(b.authors||'')}" autocomplete="off">
       </div>
     </div>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="fShot">拍封面照片當作封面</button></div>
+    ${b.log?.length?`<div class="hint">查詢結果：${b.log.map(esc).join('；')}</div>`:''}
     ${miss&&isbn?`<div class="hint">線上資料庫找不到這本書，請自己輸入書名。可以到 <a href="https://search.books.com.tw/search/query/key/${encodeURIComponent(isbn)}" target="_blank" rel="noopener">博客來查 ISBN ${esc(isbn)}</a> 看書名。</div>`:''}
     <label for="fPub">出版社</label><input id="fPub" value="${esc(b.publisher||'')}" autocomplete="off">
     <label for="fIsbn">ISBN</label><input id="fIsbn" value="${esc(isbn)}" inputmode="numeric" autocomplete="off">
-    <label for="fCover">封面圖片網址（可留空）</label><input id="fCover" value="${esc(b.cover||'')}" inputmode="url" autocomplete="off">
+    <label for="fCover">封面圖片網址（可留空）</label><input id="fCover" value="${esc(/^data:/.test(b.cover||'')?'（自己拍的封面）':b.cover||'')}" inputmode="url" autocomplete="off">
     <label for="fNote">備註</label><textarea id="fNote" rows="2" placeholder="放在哪個書架、借給誰…">${esc(b.note||'')}</textarea>
     <div class="row"><button class="ghost" id="fCancel">取消</button><button class="pri" id="fSave">${fresh?'存進書櫃':'儲存'}</button></div>`;
   $('#sheet').classList.add('on');
@@ -337,12 +361,15 @@ $('#sheet').onclick=async e=>{
   if(t.id==='fRetry'){closeForm();return openCam()}
   if(t.id==='fManual')return openForm({},true);
   if(t.id==='hPhoto'){closeForm();return pickPhoto()}
+  if(t.id==='fShot'){$('#shot').value='';return $('#shot').click()}
+  if(t.id==='kSave'){try{localStorage.setItem(KEY,$('#kIn').value.trim())}catch{}closeForm();return toast('已儲存設定')}
   if(t.id==='hGo'){const i=toIsbn13($('#hIsbn').value);if(!i){$('#hIsbn').style.borderColor='var(--red)';return}return found(i)}
   if(t.id==='fSave'){
     const title=$('#fTitle').value.trim();
     if(!title){$('#fTitle').focus();$('#fTitle').style.borderColor='var(--red)';return}
     const raw=$('#fIsbn').value.trim(),isbn=toIsbn13(raw)||raw;
-    const b={...editing,title,authors:$('#fAuth').value.trim(),publisher:$('#fPub').value.trim(),isbn,cover:safeUrl($('#fCover').value.trim()),note:$('#fNote').value.trim()};
+    const b={...editing,title,authors:$('#fAuth').value.trim(),publisher:$('#fPub').value.trim(),isbn,cover:$('#fCover').value==='（自己拍的封面）'?editing.cover:safeUrl($('#fCover').value.trim()),note:$('#fNote').value.trim()};
+    delete b.log;
     if(!b.id){b.id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);b.date=today();b.ts=Date.now()}
     closeForm();put(b);toast('已存進書櫃：'+title);
   }
@@ -370,6 +397,18 @@ $('#exp').onclick=()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(books,null,1)],{type:'application/json'}));
   a.download='我的書庫備份-'+today()+'.json';a.click();
+};
+$('#shot').onchange=async e=>{
+  const f=e.target.files[0];if(!f||!editing)return;
+  try{editing.cover=await shrinkCover(f);
+    $('#fCov').innerHTML=coverHtml(editing);$('#fCover').value='（自己拍的封面）'}catch{toast('照片讀取失敗')}
+};
+$('#setBtn').onclick=()=>{
+  $('#panel').innerHTML=`<h2>查詢設定</h2>
+  <p class="hint">Google Books 不用金鑰也能查，但大家共用每日次數，常會顯示「查詢次數已滿」。填入你自己的免費 API 金鑰就不會被擋。</p>
+  <label for="kIn">Google Books API 金鑰（可留空）</label><input id="kIn" value="${esc(gkey())}" autocomplete="off">
+  <div class="row"><button class="ghost" id="fCancel">取消</button><button class="pri" id="kSave">儲存</button></div>`;
+  $('#sheet').classList.add('on');
 };
 $('#imp').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
