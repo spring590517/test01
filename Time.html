@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>實現你的第二人生</title>
-<meta name="claude:search" content="「實現你的第二人生」夜空月亮主題計時器，有「倒數計時器」與「番茄工作鐘」兩種模式；番茄工作鐘需先選定任務才能開始。可選 1、20、30、60、90、120 分鐘六種長度或自訂專注與休息時間（預設 25 分鐘專注、5 分鐘休息），深藍星空背景與黃色月亮計時器。時間到時月亮變成大笑臉並播放鬧鈴音樂，可上傳 3 首自己的音樂。可新增最多 20 個任務，每個任務的番茄鐘次數不設上限，並自動算出所需時間。類似 Pomodoro timer 與待辦清單，童書插畫般的溫柔風格。">
+<meta name="claude:search" content="「實現你的第二人生」夜空月亮主題計時器，有「倒數計時器」與「番茄工作鐘」兩種模式；番茄工作鐘需先選定任務才能開始。可選 1、20、30、60、90、120 分鐘六種長度或自訂專注與休息時間（預設 25 分鐘專注、5 分鐘休息），深藍星空背景與黃色月亮計時器。時間到時月亮變成大笑臉並播放鬧鈴音樂，可上傳 3 首自己的音樂。可新增最多 20 個任務，每個任務的番茄鐘次數不設上限，並自動算出所需時間，右上角累計番茄與完成任務數。類似 Pomodoro timer 與待辦清單，童書插畫般的溫柔風格。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--sky:#17236e;--sky2:#1f2f8c;--sky3:#2a3da6;--line:#3a4fb8;--moon:#f9df4c;--moon2:#ffd23a;--cheek:#f6a24f;--brow:#a8661c;--navy:#141c5a;--ink:#f6f2df;--mute:#b8c0ea}
 *{box-sizing:border-box;min-width:0}
@@ -31,6 +31,12 @@ h1,h2{margin:0;line-height:1.1}
 .hd{position:relative;text-align:center;padding-top:calc(16px + env(safe-area-inset-top))}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .hd h1{font-size:clamp(30px,5vw,44px);font-weight:900;color:var(--moon);letter-spacing:.04em}
+.hd{z-index:2}
+.stats{display:flex;justify-content:flex-end;gap:16px}
+.stats span{display:inline-flex;align-items:center;gap:6px}
+.stats svg{width:24px;height:24px;display:block}
+.stats b{font:600 19px/1 Fredoka,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+@media(min-width:601px){.stats{position:absolute;right:0;top:calc(20px + env(safe-area-inset-top))}}
 .krow{display:flex;align-items:center;gap:10px;justify-content:center}
 .clk{width:40px;height:40px;min-height:40px;flex:none;display:grid;place-items:center;background:var(--sky2);border:1px solid var(--line);color:var(--moon);transition:background .2s,transform .2s}
 .clk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -39,6 +45,7 @@ h1,h2{margin:0;line-height:1.1}
 .mus{width:100%;max-width:700px;text-align:start;background:var(--sky2);border:1px solid var(--line);border-radius:20px;padding:16px}
 .mus .th{margin-bottom:12px}.mus .th h2{font-size:20px}
 .mus .slot{background:var(--sky)}
+.tryb{margin-top:10px;padding:0 18px;background:var(--sky);border:1px solid var(--line);font-size:14px;font-weight:700;color:var(--moon)}
 .kind{display:flex;gap:4px;background:var(--sky2);padding:3px;border-radius:999px;border:1px solid var(--line)}
 .kind button{background:transparent;padding:0 16px;min-height:34px;font-weight:700;font-size:14px;color:var(--mute)}
 .kind button[aria-pressed=true]{background:var(--moon);color:var(--navy)}
@@ -105,6 +112,10 @@ h1,h2{margin:0;line-height:1.1}
   <div class="wrap">
     <div class="hd">
       <h1 class="sr">實現你的第二人生</h1>
+      <div class="stats">
+        <span id="stp" role="img"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.6c4.6-1.2 8 1.3 8 5.3 0 4.2-3.5 7.1-8 7.1s-8-2.9-8-7.1c0-4 3.4-6.5 8-5.3z" fill="#f0604a"/><path d="M10 6.2 6.2 7.4l1.5-2.6-2-1.6 3 .2L10 1.4l1.3 2 3-.2-2 1.6 1.5 2.6z" fill="#5fbf6a"/></svg><b></b></span>
+        <span id="stt" role="img"><svg viewBox="0 0 20 20" aria-hidden="true"><g transform="rotate(40 10 10)"><path d="M8 15.2h4L10 19.6z" fill="#f6a24f"/><path d="M6.4 9.6 3.6 13v2.6l3.4-1.4zM13.6 9.6l2.8 3.4v2.6L13 14.2z" fill="#f0604a"/><path d="M10 .6c2.9 2.2 4 5 4 8.200 0 2.300-.5 4.300-1.200 6.200H7.200C6.500 13.100 6 11.100 6 8.800 6 5.600 7.100 2.800 10 .6z" fill="#f6f2df"/><circle cx="10" cy="7.600" r="1.900" fill="#3a4fb8"/></g></svg><b></b></span>
+      </div>
     </div>
     <div class="stage">
       <div class="krow">
@@ -119,6 +130,7 @@ h1,h2{margin:0;line-height:1.1}
         <div class="th"><h2 id="mh">設定提醒音樂</h2></div>
         <div class="slots" id="slots"></div>
         <p class="note">點一下音樂卡片即可設為鬧鈴，再點一次取消，改用內建鈴聲。音樂會存在這個瀏覽器裡，每首最多 20 MB。</p>
+        <button type="button" id="tryb" class="tryb">▶ 試聽內建鈴聲</button>
       </section>
       <div class="pre" role="group" aria-label="選擇番茄鐘長度" id="pre" hidden></div>
       <div class="now" id="now" aria-label="目前時間"></div>
@@ -195,7 +207,6 @@ form input::placeholder{color:#8590c8}
 form .nm{grid-area:nm}form .dt{grid-area:dt}form .ct{grid-area:ct}form .tpw{grid-area:tp}form .ad{grid-area:ad}form .hrw{grid-area:hr}
 .hrw output{display:flex;align-items:center;height:46px;min-width:68px;font-weight:700;color:var(--moon);white-space:nowrap}
 .hr{flex:none;font-size:13px;font-weight:700;color:var(--moon);white-space:nowrap}
-.nt{display:flex;align-items:baseline;gap:8px;min-width:0;flex:0 1 auto}
 @media(min-width:601px) and (max-width:820px){form{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:'nm nm nm nm' 'dt dt dt dt' 'ct tp hr ad'}}
 .dates{display:flex;align-items:center;gap:6px;color:var(--mute)}
 .dates input{flex:1;min-width:0;padding:0 8px;font:500 15px Fredoka,"Noto Sans TC",sans-serif;color:var(--ink)}
@@ -239,7 +250,42 @@ li:not(.edit) .acts button{width:36px;padding:0;display:grid;place-items:center}
 li{position:relative;transition:box-shadow .15s}
 li.drag{z-index:3;box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 2px var(--moon) inset;background:var(--sky3);transition:none}
 li.drag .tb{cursor:grabbing}
-@media(max-width:600px){.dots{display:none}.tb{flex-wrap:wrap;column-gap:8px;row-gap:0}.tb .nt{flex:1 1 100%}.tb .dr{font-size:11.5px;line-height:1.3}li{gap:8px;padding:7px 6px 7px 8px}li:not(.edit){grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:'pk tb tb ac' 'pk cn pt ac';row-gap:2px}li:not(.edit) .pick{grid-area:pk}li:not(.edit) .tb{grid-area:tb;min-height:28px}li:not(.edit) .cn{grid-area:cn}li:not(.edit) .pt{grid-area:pt;justify-self:start}li:not(.edit) .acts{grid-area:ac}li:not(.edit) .acts button{width:34px}}
+@media(max-width:600px){}
+/* 第一行：任務名稱與總時間；第二行：日期、次數、番茄鐘長度。字級隨螢幕寬度放大 */
+li:not(.edit):not(.empty){grid-template-columns:auto minmax(0,1fr) auto;padding-block:10px}
+li .tb{display:grid;gap:5px}
+.nt{display:flex;align-items:baseline;gap:8px}
+.nt .hr{font-size:clamp(12.5px,3.3vw,15px);word-spacing:-.12em}
+li .nm2{font-size:clamp(14px,3.65vw,17px);line-height:1.25;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.inf{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+.inf .cn{font-size:18px}.inf .dr,.inf .pt{font-size:17px}
+.dots{gap:2px}
+.tm{width:18px;height:18px;flex:none;display:block}
+.tm .b{fill:none;stroke:#ff9a85;stroke-width:1.5}.tm .l{fill:#5fbf6a;opacity:.75}
+.tm.f .b{fill:#f0604a;stroke:#f0604a}.tm.f .l{opacity:1}
+li .inf .pt{padding:0;background:none}
+.pt svg{display:block;height:38px;width:auto}
+.pt path,.pt rect{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round}
+.pt text{fill:#fff;text-anchor:middle;font-family:Fredoka,"Noto Sans TC",sans-serif;font-weight:400}
+@media(max-width:600px){
+  .dots{gap:1px}.dots.many .tm:not(:first-child){display:none}.dots.many .tm .b{fill:#f0604a;stroke:#f0604a}
+  .tm{width:clamp(12px,3.6vw,16px);height:clamp(12px,3.6vw,16px)}
+  .pt svg{height:clamp(30px,8vw,36px)}
+  #list{margin-inline:-8px}
+  li:not(.edit):not(.empty){gap:clamp(6px,2vw,10px);padding:10px 2px 10px 8px}
+  .inf{column-gap:clamp(6px,2vw,10px)}
+  .inf .cn{font-size:clamp(14px,4vw,18px);word-spacing:-.12em}
+  .inf .dr{font-size:clamp(13px,3.8vw,17px);letter-spacing:0}
+  li:not(.edit) .acts{gap:0}
+  li:not(.edit) .acts button{width:34px;min-height:48px}
+  li:not(.edit) .acts svg{width:21px;height:21px}
+}
+li.dh:not(.edit):not(.empty){display:block;min-height:0;padding:22px 8px 2px;border:0;background:none}
+.dh h3{margin:0;font-size:20px;font-weight:900;line-height:1.2;color:var(--moon)}
+.dh small{margin-inline-start:8px;font:400 17px Fredoka,sans-serif;color:#fff}
+/* 名稱與日期：黃色粗體；其他資訊：白色細體 */
+li:not(.done) .nm2,li .inf .dr{color:var(--moon);font-weight:700}
+li .nt .hr,li .inf .cn,li .inf .pt{color:#fff;font-weight:400}
 ul.sorting li:not(.drag){transition:transform .15s}
 .empty{color:var(--mute);text-align:center;padding:30px;border:1px dashed var(--line);border-radius:16px;background:none}
 .foot{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin-top:12px;flex-wrap:wrap;gap:8px}
@@ -249,9 +295,9 @@ ul.sorting li:not(.drag){transition:transform .15s}
   <div class="th"><div class="tl"><h2>任務清單</h2><button type="button" id="addt" class="plus" aria-expanded="false" aria-controls="f" aria-label="新增任務" title="新增任務"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="sort" role="group" aria-label="排序" id="sort"><span>排序</span><button type="button" data-s="start">開始日期<i></i></button><button type="button" data-s="end">結束日期<i></i></button></div></div>
   <form id="f" novalidate hidden>
     <div class="nm">
-      <label for="nm">任務名稱（最多 20 字）</label>
-      <input id="nm" maxlength="20" autocomplete="off" placeholder="例如：撰寫季度報告">
-      <div class="cnt" id="nc">0 / 20</div>
+      <label for="nm">任務名稱（最多 10 字）</label>
+      <input id="nm" autocomplete="off" placeholder="例如：撰寫季度報告">
+      <div class="cnt" id="nc">0 / 10</div>
     </div>
     <div class="dt">
       <label for="ds">起迄日期</label>
@@ -362,7 +408,7 @@ const PRESETS={
 const P=()=>PRESETS[S.preset]||PRESETS['30'];
 const dur=m=>m==='work'?P().w:P().r;
 const span=s=>s<60?s+' 秒':(s/60)+' 分鐘';
-const MAXT=20,MAXN=20,NSLOT=3,MAXMB=20,KEY='pomodoro-v1';
+const MAXT=20,MAXN=10,NSLOT=3,MAXMB=20,KEY='pomodoro-v1';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const len=s=>[...s].length;
@@ -387,9 +433,20 @@ function load(d){
   if(!S.custom||!(S.custom.w>0)||!(S.custom.r>0))S.custom={w:45*60,r:15*60};
   PRESETS.custom=S.custom;
   if(!(S.left>0)||S.left>dur(S.mode))S.left=dur(S.mode);
+  if(S.mode!=='rest')S.pend=null;
   if(S.sound==null)S.sound='chime';
+  tally();
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+/* 累計：刪除或清除任務後數字仍保留；同一個任務只算一次完成 */
+function tally(){
+  if(!S.tot)S.tot={p:Math.max(S.count||0,S.tasks.reduce((a,t)=>a+(t.done||0),0)),t:0};
+  for(const t of S.tasks){const d=t.done>=t.need;if(d&&!t.fin){t.fin=true;S.tot.t++}else if(!d&&t.fin){t.fin=false;S.tot.t--}}
+}
+function drawStats(){
+  for(const[i,n,l]of[['stp',S.tot.p,'累積完成 '+S.tot.p+' 個番茄鐘'],['stt',S.tot.t,'累積完成 '+S.tot.t+' 個任務']]){
+    const e=$(i);e.querySelector('b').textContent=n;e.setAttribute('aria-label',l);e.title=l}
+}
+function save(){tally();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 /* ---- audio storage (IndexedDB) ---- */
 let dbp=null;
@@ -421,6 +478,7 @@ async function delSlot(i){
 }
 
 function renderSlots(){
+  $('tryb').textContent=preview===NSLOT?'■ 停止':'▶ 試聽內建鈴聲';
   $('slots').innerHTML=slots.map((s,i)=>{
     const sel=S.sound===i;
     return '<div class="slot'+(sel?' sel':'')+'" data-i="'+i+'"><span class="no">'+(i+1)+'</span>'+
@@ -440,17 +498,46 @@ $('slots').addEventListener('click',e=>{
 
 function playSlot(i,isPreview){
   const s=slots[i];if(!s)return false;
-  player.src=s.url;player.currentTime=0;
-  player.play().catch(()=>flash('瀏覽器擋下了自動播放，請點一下畫面。'));
+  ring(s.url);
   if(isPreview){preview=i;renderSlots()}
   return s.name;
 }
+$('tryb').onclick=()=>{if(preview===NSLOT)return stopPreview();preview=NSLOT;renderSlots();ring(bell())};
 function stopPreview(){player.pause();if(preview>-1){preview=-1;renderSlots()}}
 function stopAll(){player.pause();clearInterval(chimeT);chimeT=null;preview=-1}
 
+/* 內建鈴聲做成音檔，用 <audio> 播放：iPhone 開靜音時 Web Audio 會沒聲音，<audio> 不受影響 */
+let bellUrl='';
+function bell(){
+  if(bellUrl)return bellUrl;
+  const R=22050,N=Math.round(R*2.6),v=new DataView(new ArrayBuffer(44+N*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+N*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,N*2,true);
+  const notes=[784,988,1175,1568];
+  for(let n=0;n<N;n++){
+    let y=0;
+    notes.forEach((f,i)=>{const t=n/R-i*.22;if(t>0){const a=Math.min(1,t/.01)*Math.exp(-t*3.2);y+=a*(Math.sin(2*Math.PI*f*t)+.3*Math.sin(4*Math.PI*f*t))}});
+    y*=Math.min(1,(N-n)/(R*.05));
+    v.setInt16(44+n*2,Math.tanh(y*.75)*31000,true);
+  }
+  return bellUrl=URL.createObjectURL(new Blob([v.buffer],{type:'audio/wav'}));
+}
+let blocked=false;
+function ring(url){
+  blocked=false;player.muted=false;
+  if(player.src!==url)player.src=url;
+  try{player.currentTime=0}catch(e){}
+  player.play().catch(e=>{
+    if(e&&e.name==='AbortError')return;
+    blocked=true;flash('瀏覽器擋下了自動播放，請再點一下。');
+    if($('ov').classList.contains('show')){$('playing').textContent='點一下畫面播放鈴聲';clearInterval(chimeT);chime();chimeT=setInterval(chime,2500)}
+  });
+}
+$('ov').addEventListener('click',e=>{if(!blocked||e.target.closest('button'))return;clearInterval(chimeT);chimeT=null;$('playing').textContent='';ring(player.src)});
+
 let chimeT=null;
 function chime(){
-  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();
     const notes=[784,988,1175,1568];
     notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.22;
       o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
@@ -464,12 +551,12 @@ function alarm(){
   if(S.sound==='random'&&up.length)pick=up[Math.floor(Math.random()*up.length)];
   else if(typeof S.sound==='number'&&slots[S.sound])pick=S.sound;
   if(pick!=null){$('playing').textContent='♪ 正在播放：'+slots[pick].name;playSlot(pick,false)}
-  else{$('playing').textContent='';chime();chimeT=setInterval(chime,2500)}
+  else{$('playing').textContent='';ring(bell())}
   renderSlots();
 }
 function unlock(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
-  if(!player.src&&slots.some(Boolean)){const s=slots.find(Boolean);player.src=s.url}
+  if(!player.src)player.src=bell();
   if(player.src&&player.paused){player.muted=true;player.play().then(()=>{player.pause();player.muted=false}).catch(()=>{player.muted=false})}
 }
 
@@ -515,7 +602,11 @@ const mins=x=>Math.round(x/60);
 const okD=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:'';
 const md4=d=>d?d.slice(5,7)+d.slice(8,10):'';
 const rng=t=>{const a=okD(t.start),b=okD(t.end);return a||b?md4(a)+'-'+md4(b):''};
-const slab=k=>k==='custom'?'自訂 '+mins(S.custom.w)+'+'+mins(S.custom.r):k+' 分';
+/* 小番茄：完成的是實心，還沒完成的是外框 */
+const tom=f=>'<svg class="tm'+(f?' f':'')+'" viewBox="0 0 20 20"><path class="b" d="M10 5.6c4.6-1.2 8 1.3 8 5.3 0 4.2-3.5 7.1-8 7.1s-8-2.9-8-7.1c0-4 3.4-6.5 8-5.3z"/><path class="l" d="M10 6.2 6.2 7.4l1.5-2.6-2-1.6 3 .2L10 1.4l1.3 2 3-.2-2 1.6 1.5 2.6z"/></svg>';
+/* 碼錶圖示：數字是每次番茄鐘的分鐘數，自訂則顯示 專注+休息 */
+const watch=k=>{const c=k==='custom',w=c?56:34,x=w/2,n=c?mins(S.custom.w)+'+'+mins(S.custom.r):k,l='每次番茄鐘 '+lab(k);
+  return '<span class="pt" role="img" aria-label="'+l+'" title="'+l+'"><svg viewBox="0 0 '+w+' 36"><path d="M'+(x-4)+' 2h8M'+x+' 2v5"/><rect x="2" y="7" width="'+(w-4)+'" height="27" rx="13.5"/><text x="'+x+'" y="25.2" font-size="'+(n.length>5?11.5:n.length>2?13:14.5)+'">'+n+'</text></svg></span>'};
 const lab=k=>k==='custom'?'自訂 '+mins(S.custom.w)+'+'+mins(S.custom.r)+' 分鐘':k+' 分鐘';
 /* 任務所需時間 = 次數 ×（專注 + 休息）；未滿 1 小時以分鐘顯示 */
 const need4=(n,k)=>{const m=Math.round(n*(PRESETS[k].w+PRESETS[k].r)/60);return m<60?m+' 分鐘':Math.round(m/60*100)/100+' 小時'};
@@ -554,21 +645,28 @@ function step(){S.left=(endAt-Date.now())/1000;if(S.left<=0)finish(true);else dr
 function finish(natural){
   running=false;clearInterval(tick);wake(false);
   const was=S.mode;
+  let got=false;
   if(was==='work'){
-    if(natural&&S.kind==='pomo'){
-      S.count++;
-      const t=S.tasks.find(t=>t.id===S.active);
-      if(t&&t.done<t.need){t.done++;if(t.done>=t.need){const nx=S.tasks.find(x=>x.done<x.need);S.active=nx?nx.id:null}}
-      syncPreset(true);
-    }
+    /* 專注完成先記著，等休息也完成才算一個番茄鐘 */
+    S.pend=natural&&S.kind==='pomo'?S.active:null;
     S.mode='rest';S.left=dur('rest');
-  }else{S.mode='work';S.left=dur('work')}
+  }else{
+    if(S.pend){
+      if(natural){
+        got=true;tally();S.count++;S.tot.p++;
+        const t=S.tasks.find(t=>t.id===S.pend);
+        if(t&&t.done<t.need){t.done++;if(t.done>=t.need&&S.active===t.id){const nx=S.tasks.find(x=>x.done<x.need);S.active=nx?nx.id:null}}
+      }else tipFlash('休息沒有完成，這次不計入番茄鐘。');
+      S.pend=null;
+    }
+    S.mode='work';syncPreset();S.left=dur('work');
+  }
   save();drawTimer();renderTasks();
-  if(natural)showDone(was);
+  if(natural)showDone(was,got);
 }
-function showDone(was){
-  if(was==='work'){$('ovt').textContent='太棒了！專注完成';$('ovp').textContent='休息 '+span(P().r)+'，伸展一下吧。';$('next').textContent='開始休息'}
-  else{$('ovt').textContent='休息結束囉！';$('ovp').textContent=S.kind==='pomo'?'精神飽滿，準備下一個番茄鐘。':'精神飽滿，準備下一段專注。';$('next').textContent='開始專注'}
+function showDone(was,got){
+  if(was==='work'){$('ovt').textContent='太棒了！專注完成';$('ovp').textContent=S.pend?'再休息 '+span(P().r)+'，就完成這個番茄鐘。':'休息 '+span(P().r)+'，伸展一下吧。';$('next').textContent='開始休息'}
+  else{$('ovt').textContent=got?'完成一個番茄鐘！':'休息結束囉！';$('ovp').textContent=S.kind==='pomo'?'精神飽滿，準備下一個番茄鐘。':'精神飽滿，準備下一段專注。';$('next').textContent='開始專注'}
   $('ov').classList.add('show');alarm();
   try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600])}catch(e){}$('next').focus();
 }
@@ -579,18 +677,18 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('
 
 function setMode(m){
   if(running)flash('已切換並重新開始新的時段。');
-  running=false;clearInterval(tick);S.mode=m;S.left=dur(m);save();drawTimer();
+  running=false;clearInterval(tick);if(m==='work')S.pend=null;S.mode=m;S.left=dur(m);save();drawTimer();
 }
 $('kind').onclick=e=>{
   const b=e.target.closest('button');if(!b||b.dataset.k===S.kind)return;
-  running=false;clearInterval(tick);S.kind=b.dataset.k;S.mode='work';S.left=dur('work');syncPreset(true);
+  running=false;clearInterval(tick);S.kind=b.dataset.k;S.pend=null;S.mode='work';S.left=dur('work');syncPreset(true);
   save();drawTimer();
 };
 function applyPreset(k){
   const t=S.kind==='pomo'&&S.tasks.find(x=>x.id===S.active);
   if(t&&k!==tp(t)){tipFlash('番茄工作鐘會使用任務「'+t.name+'」設定的 '+lab(tp(t))+'；要改時間請編輯任務，或切到倒數計時器。');return}
   if(running)tipFlash('已切換番茄鐘長度，計時重新開始。');
-  running=false;clearInterval(tick);S.preset=k;S.mode='work';S.left=dur('work');
+  running=false;clearInterval(tick);S.preset=k;S.pend=null;S.mode='work';S.left=dur('work');
   shownPre=null;save();drawTimer();renderTasks();
 }
 let tipMsg='',tipUntil=0;
@@ -645,13 +743,18 @@ let ft;function flash(t){$('msg').textContent=t;clearTimeout(ft);ft=setTimeout((
 function setP(v){newP=Math.max(1,v);$('pv').textContent=newP;showHr()}
 $('tp').onchange=showHr;
 $('dn').onclick=()=>setP(newP-1);$('up').onclick=()=>setP(newP+1);
-$('nm').oninput=()=>{const v=$('nm').value;if(len(v)>MAXN)$('nm').value=[...v].slice(0,MAXN).join('');$('nc').textContent=len($('nm').value)+' / '+MAXN};
+/* 注音等輸入法選字途中不截斷，選完字才套用字數上限 */
+const cut=e=>{const i=e.target;if(!e.isComposing&&len(i.value)>MAXN)i.value=[...i.value].slice(0,MAXN).join('')};
+$('nm').oninput=e=>{cut(e);$('nc').textContent=Math.min(len($('nm').value),MAXN)+' / '+MAXN};
+$('nm').addEventListener('compositionend',e=>setTimeout(()=>$('nm').oninput({target:e.target})));
+$('list').addEventListener('input',e=>{if(e.target.id==='en')cut(e)});
+$('list').addEventListener('compositionend',e=>{if(e.target.id==='en')setTimeout(()=>cut({target:e.target}))});
 
 $('f').onsubmit=e=>{
   e.preventDefault();
   const name=$('nm').value.trim();
   if(!name)return flash('請輸入任務名稱。');
-  if(len(name)>MAXN)return flash('任務名稱最多 20 個字。');
+  if(len(name)>MAXN)return flash('任務名稱最多 10 個字。');
   if(S.tasks.length>=MAXT)return flash('最多只能新增 20 個任務。');
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const st=$('ds').value,en=$('de').value;
@@ -664,6 +767,7 @@ $('f').onsubmit=e=>{
 };
 
 function renderTasks(){
+  tally();drawStats();
   const L=S.tasks,full=L.length>=MAXT;
   $('add').disabled=full;$('nm').disabled=full;
   $('nm').placeholder=full?'已達 20 個任務上限':'例如：撰寫季度報告';
@@ -673,12 +777,15 @@ function renderTasks(){
   $('sort').querySelectorAll('button').forEach(b=>{const on=!!S.sort&&S.sort.k===b.dataset.s;b.setAttribute('aria-pressed',on);b.querySelector('i').textContent=on?(S.sort.dir>0?' ↑':' ↓'):''});
   $('sort').hidden=L.length<2;
   if(!L.length){$('list').innerHTML='<li class="empty" style="display:block">還沒有任務，點「任務清單」旁的 ＋ 新增第一個吧。</li>';return}
-  $('list').innerHTML=L.map(t=>{
+  const row=t=>{
     const on=t.id===S.active,dn=t.done>=t.need;
-    const dots=Array.from({length:t.need>10?0:t.need},(_,i)=>'<span class="dot'+(i<t.done?' f':'')+'"></span>').join('');
-    if(editing===t.id)return '<li class="on edit"><span class="pick">✎</span><div class="ed"><input id="en" maxlength="20" value="'+esc(t.name)+'" aria-label="任務名稱"><div class="step"><button type="button" data-a="edn" aria-label="減少">−</button><output id="ep">'+t.need+'</output><button type="button" data-a="eup" aria-label="增加">＋</button></div><select id="es" aria-label="選擇番茄鐘">'+Object.keys(PRESETS).map(k=>'<option value="'+k+'"'+(k===tp(t)?' selected':'')+'>'+lab(k)+'</option>').join('')+'</select><span class="hr" id="eh">'+need4(t.need,tp(t))+'</span><div class="dates"><input type="date" id="eds" aria-label="開始日期" value="'+okD(t.start)+'"><span>–</span><input type="date" id="ede" aria-label="結束日期" value="'+okD(t.end)+'"></div></div><div class="acts"><button data-a="ok" data-id="'+t.id+'">儲存</button><button data-a="cancel">取消</button></div></li>';
-    return '<li data-id="'+t.id+'" class="'+(on?'on ':'')+(dn?'done':'')+'"><button class="pick" data-a="pick" data-id="'+t.id+'" aria-label="設為目前任務" aria-pressed="'+on+'">'+(dn?'✓':on?'▶':'')+'</button><div class="tb" title="按住可拖曳排序"><span class="nt"><span class="nm2">'+esc(t.name)+'</span><span class="hr">'+need4(t.need,tp(t))+'</span></span>'+(rng(t)?'<span class="dr">'+rng(t)+'</span>':'')+'<span class="dots" aria-hidden="true">'+dots+'</span></div><span class="cn">'+Math.min(t.done,t.need)+'/'+t.need+'</span><span class="pt">'+slab(tp(t))+'</span><div class="acts"><button data-a="edit" data-id="'+t.id+'" aria-label="編輯" title="編輯"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button><button data-a="del" data-id="'+t.id+'" aria-label="刪除" title="刪除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div></li>';
-  }).join('');
+    const dots=t.need>10?tom(true):Array.from({length:t.need},(_,i)=>tom(i<t.done)).join('');
+    if(editing===t.id)return '<li class="on edit"><span class="pick">✎</span><div class="ed"><input id="en" value="'+esc(t.name)+'" aria-label="任務名稱"><div class="step"><button type="button" data-a="edn" aria-label="減少">−</button><output id="ep">'+t.need+'</output><button type="button" data-a="eup" aria-label="增加">＋</button></div><select id="es" aria-label="選擇番茄鐘">'+Object.keys(PRESETS).map(k=>'<option value="'+k+'"'+(k===tp(t)?' selected':'')+'>'+lab(k)+'</option>').join('')+'</select><span class="hr" id="eh">'+need4(t.need,tp(t))+'</span><div class="dates"><input type="date" id="eds" aria-label="開始日期" value="'+okD(t.start)+'"><span>–</span><input type="date" id="ede" aria-label="結束日期" value="'+okD(t.end)+'"></div></div><div class="acts"><button data-a="ok" data-id="'+t.id+'">儲存</button><button data-a="cancel">取消</button></div></li>';
+    return '<li data-id="'+t.id+'" class="'+(on?'on ':'')+(dn?'done':'')+'"><button class="pick" data-a="pick" data-id="'+t.id+'" aria-label="設為目前任務" aria-pressed="'+on+'">'+(dn?'✓':on?'▶':'')+'</button><div class="tb" title="按住可拖曳排序"><div class="nt"><span class="nm2">'+esc(t.name)+'</span><span class="hr">'+need4(t.need,tp(t))+'</span></div><div class="inf">'+(rng(t)?'<span class="dr">'+rng(t)+'</span>':'')+'<span class="dots'+(t.need>6&&t.need<11?' many':'')+'" aria-hidden="true">'+dots+'</span><span class="cn">'+Math.min(t.done,t.need)+'/'+t.need+'</span>'+watch(tp(t))+'</div></div><div class="acts"><button data-a="edit" data-id="'+t.id+'" aria-label="編輯" title="編輯"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button><button data-a="del" data-id="'+t.id+'" aria-label="刪除" title="刪除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div></li>';
+  };
+  const todo=L.filter(t=>t.done<t.need),fin=L.filter(t=>t.done>=t.need);
+  $('list').innerHTML=(todo.length?todo.map(row).join(''):'<li class="empty" style="display:block">目前的任務都完成了！</li>')+
+    (fin.length?'<li class="dh"><h3>完成任務<small>'+fin.length+'</small></h3></li>'+fin.map(row).join(''):'');
   if(editing){const i=$('en');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 $('list').onclick=e=>{
@@ -693,7 +800,7 @@ $('list').onclick=e=>{
   else if(a==='ok'){
     const n=$('en').value.trim();
     if(!n)return flash('請輸入任務名稱。');
-    if(len(n)>MAXN)return flash('任務名稱最多 20 個字。');
+    if(len(n)>MAXN)return flash('任務名稱最多 10 個字。');
     const st=$('eds').value,en=$('ede').value;
     if(st&&en&&en<st)return flash('結束日期不能早於開始日期。');
     t.name=n;t.need=+$('ep').textContent;t.preset=$('es').value;t.start=st;t.end=en;if(t.done>t.need)t.done=t.need;editing=null;if(t.id===S.active)syncPreset();
@@ -701,7 +808,7 @@ $('list').onclick=e=>{
   save();renderTasks();drawTimer();
 };
 $('list').onchange=e=>{if(e.target.id==='es')$('eh').textContent=need4(+$('ep').textContent,e.target.value)};
-$('list').onkeydown=e=>{if(e.target.id==='en'){if(e.key==='Enter'){e.preventDefault();$('list').querySelector('[data-a=ok]').click()}if(e.key==='Escape'){editing=null;renderTasks()}}};
+$('list').onkeydown=e=>{if(e.target.id==='en'&&!e.isComposing){if(e.key==='Enter'){e.preventDefault();$('list').querySelector('[data-a=ok]').click()}if(e.key==='Escape'){editing=null;renderTasks()}}};
 /* ---- long-press drag to reorder ---- */
 {
   const ul=$('list');let D=null,justDragged=false;
